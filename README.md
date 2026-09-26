@@ -136,6 +136,9 @@ frontmatter fields, and for how to add a new pipeline.
   busy or fast-changing screens.
 - Tested at moderate scale (single files up to a few GB) on CPU; there's
   no batching/parallelism across files yet.
+- The native path is tested end-to-end. The Docker image builds a
+  straightforward, standard setup but hasn't been build-tested yet on this
+  machine — if you try it and hit an issue, please open one.
 
 Issues and pull requests welcome.
 
