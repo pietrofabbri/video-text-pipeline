@@ -1,0 +1,11 @@
+.DS_Store
+config/local.yaml
+data/
+transcripts/
+__pycache__/
+*.pyc
+.venv/
+*.mov
+*.mp4
+*.mp3
+*.wav

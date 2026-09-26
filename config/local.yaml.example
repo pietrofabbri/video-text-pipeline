@@ -1,0 +1,22 @@
+# Copy this file to "local.yaml" (kept out of git — one per machine) and fix
+# the paths for YOUR setup. This is the only place the system "knows" where
+# things live on disk: move to a new computer, or move your whisper env, and
+# this is the only file you touch.
+
+# Path to a Python interpreter that has faster-whisper (and, optionally, the
+# rest of whisperx) installed. This can be:
+#  - a dedicated virtualenv's python, if you already have one, or
+#  - the same python3 running the orchestrator, if you installed
+#    faster-whisper directly (this is what the Docker image does — see
+#    config/local.docker.yaml.example).
+whisperx_env_python: "/usr/bin/python3"
+
+# Folders to scan for video/audio files (as many as you want)
+source_folders:
+  - "/path/to/your/videos"
+
+# Where to write the generated transcripts
+transcripts_dir: "./transcripts"
+
+# Processing registry (idempotency: content-hash based, safe to re-run)
+manifest_path: "./data/manifest.json"

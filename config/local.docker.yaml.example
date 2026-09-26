@@ -1,0 +1,14 @@
+# Example local.yaml for running inside the provided Docker image.
+# Copy to config/local.yaml before building, or mount your own over it.
+# Paths here are INSIDE the container — see README for the matching
+# `docker run -v ...` mounts.
+
+whisperx_env_python: "/usr/local/bin/python3"   # faster-whisper is installed
+                                                  # directly in the image, so
+                                                  # no separate venv is needed
+
+source_folders:
+  - "/data/source"
+
+transcripts_dir: "/data/output/transcripts"
+manifest_path: "/data/output/manifest.json"

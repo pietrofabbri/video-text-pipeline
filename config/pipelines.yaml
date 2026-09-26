@@ -1,0 +1,32 @@
+# "What to do for each category of content" — this file is PORTABLE: no
+# machine-specific path belongs here. Machine-specific paths (where your
+# whisper env lives, where your source videos are) live in config/local.yaml
+# (git-ignored, one per machine — see config/local.yaml.example).
+#
+# A category is matched by a substring found in the source file's path.
+# Replace the examples below with your own.
+
+categories:
+
+  "lectures":
+    match: "lectures"           # substring searched in the source file path
+    pipelines: ["whisperx", "ocr"]
+    whisperx:
+      model: "small"
+      language: "en"
+    ocr:
+      frame_interval_seconds: 15
+      language: "eng"
+
+  "workout-videos":
+    match: "workout"
+    pipelines: ["whisperx"]      # movement videos: little on-screen text, skip OCR
+    whisperx:
+      model: "small"
+      language: "en"
+
+default:
+  pipelines: ["whisperx"]
+  whisperx:
+    model: "small"
+    language: "en"
