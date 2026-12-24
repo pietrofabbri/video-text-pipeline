@@ -41,11 +41,17 @@ class OCRPipeline(Pipeline):
             frames = sorted(tmp.glob("frame_*.png"))
             entries = []
             last_text = None
+            failures = []
             for i, frame in enumerate(frames):
                 ocr = subprocess.run(
                     ["tesseract", str(frame), "-", "-l", lang],
                     capture_output=True, text=True,
                 )
+                if ocr.returncode != 0:
+                    failures.append((_format_timestamp(i * interval), ocr.stderr.strip()[-500:]))
+                    if len(failures) == 3 and not entries:
+                        break  # non e' un fotogramma rovinato: tesseract non funziona
+                    continue
                 text = ocr.stdout.strip()
                 if text and text != last_text:
                     ts = _format_timestamp(i * interval)
@@ -57,8 +63,16 @@ class OCRPipeline(Pipeline):
         else:
             markdown = "\n\n".join(f"**[{ts}]**\n\n{text}" for ts, text in entries)
 
+        error = ""
+        if failures:
+            error = (f"tesseract fallito su {len(failures)} fotogrammi, "
+                     f"il primo a {failures[0][0]}: {failures[0][1]}")
+            if not entries:
+                markdown = ""
+
         return PipelineResult(
-            True, "Testo a schermo (OCR)", markdown,
+            not failures, "Testo a schermo (OCR)", markdown,
             extra_metadata={"ocr_language": lang, "ocr_frame_interval_seconds": interval,
                              "ocr_changes_detected": len(entries)},
+            error=error,
         )
