@@ -4,6 +4,7 @@ dentro whisperx_env (vedi quel file per il motivo). Qui c'e' solo orchestrazione
 e formattazione: nessuna dipendenza ML nel processo principale.
 """
 import json
+import os
 import subprocess
 from pathlib import Path
 
@@ -27,15 +28,21 @@ class WhisperXPipeline(Pipeline):
 
         model_size = self.settings.get("model", "small")
         language = self.settings.get("language", "it")
+        # Su CPU una lezione lunga supera facilmente l'ora: il limite serve solo
+        # a non restare bloccati per sempre su un file.
+        timeout_minutes = self.settings.get("timeout_minutes", 360)
         script = str(Path(__file__).parent / "_run_whisperx.py")
 
         try:
             proc = subprocess.run(
                 [python_bin, script, str(source_file), model_size, language],
-                capture_output=True, text=True, timeout=3600,
+                capture_output=True, text=True, encoding="utf-8",
+                timeout=timeout_minutes * 60,
+                env={**os.environ, "PYTHONIOENCODING": "utf-8"},
             )
         except subprocess.TimeoutExpired:
-            return PipelineResult(False, "Trascrizione (voce)", "", error="timeout dopo 1 ora")
+            return PipelineResult(False, "Trascrizione (voce)", "", 
+                                   error=f"timeout dopo {timeout_minutes} minuti")
 
         if proc.returncode != 0:
             return PipelineResult(False, "Trascrizione (voce)", "",

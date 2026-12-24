@@ -1,0 +1,32 @@
+# Categorie in italiano. Copia questo file in "pipelines.local.yaml" (fuori da
+# git): se c'e', viene usato al posto di pipelines.yaml, cosi' i nomi dei tuoi
+# corsi restano sul tuo computer.
+#
+# "match" e' un pezzo del percorso del video: per esempio il nome della cartella.
+# whisperx usa "it", tesseract usa "ita": sono due sigle diverse per l'italiano.
+
+categories:
+
+  "lezioni-con-slide":
+    match: "/lezioni/"
+    pipelines: ["whisperx", "ocr"]
+    whisperx:
+      model: "small"             # piu' preciso e piu' lento: "medium", "large-v3"
+      language: "it"
+      timeout_minutes: 360
+    ocr:
+      frame_interval_seconds: 15
+      language: "ita"
+
+  "movimento":
+    match: "/movimento/"
+    pipelines: ["whisperx"]      # poco testo a schermo: niente OCR
+    whisperx:
+      model: "small"
+      language: "it"
+
+default:
+  pipelines: ["whisperx"]
+  whisperx:
+    model: "small"
+    language: "it"

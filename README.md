@@ -37,7 +37,8 @@ source video/audio
 Everything already processed is tracked by content hash in
 `data/manifest.json`, so re-running the orchestrator is always safe and
 never redoes finished work — renaming a source file doesn't fool it,
-and interrupting a run loses at most the one file in progress.
+and interrupting a run loses at most the one file in progress. The
+exit code is 1 if any file had errors; those are retried on the next run.
 
 ## Design goals
 
@@ -121,8 +122,22 @@ default:
   whisperx: {model: "small", language: "en"}
 ```
 
+If your category names are private, copy `config/pipelines.local.yaml.example`
+to `config/pipelines.local.yaml`: it is git-ignored and, when present, is
+used instead of `config/pipelines.yaml`. Speech-to-text also accepts
+`timeout_minutes` (default 360) for very long recordings.
+
 See `CONVENTIONS.md` for the full spec of categories, output paths and
 frontmatter fields, and for how to add a new pipeline.
+
+## Tests
+
+```bash
+python3 -m unittest discover -s tests
+```
+
+They run the real orchestrator with fake ffmpeg, tesseract and speech
+engine, so they need only PyYAML. GitHub Actions runs them on every push.
 
 ## Current limitations
 

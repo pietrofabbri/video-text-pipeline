@@ -5,6 +5,12 @@
 - Path: `transcripts/<category-slug>/<source-filename-slug>.md`
 - Category and slug are derived automatically by `orchestrator.py` (see
   `config/pipelines.yaml` for how a file is assigned to a category).
+- Two sources with the same name get two files: the second one ends with the
+  first 8 characters of its hash (`lesson-1-3fa85f64.md`). A source keeps its
+  output file for good, even if it is renamed or re-run.
+- `--only <pipeline>` is for trying things out: it writes
+  `<name>.only-<pipeline>.md` next to the transcript and never touches the
+  transcript or the registry.
 - One source file -> one output file. Never merge multiple sources into one
   output: 1:1 traceability is what makes the manifest reliable.
 
@@ -26,9 +32,10 @@ Fields added by individual pipelines (e.g. `whisperx_model`,
 
 One `##` section per pipeline, in the order it ran (the order of
 `pipelines` in `config/pipelines.yaml` for that category). If a pipeline
-fails, its section stays and holds the error message instead of content:
-the manifest marks the file `error`, and a re-run with `--force` retries it
-without losing track of what already succeeded.
+fails, its section stays and holds the error message (plus whatever was read
+before the error): the manifest marks the file `error`, and the next run
+retries it from scratch, no `--force` needed. If a `--force` run fails on a file
+that was already done, the good transcript is kept.
 
 ## Categories (config/pipelines.yaml)
 
