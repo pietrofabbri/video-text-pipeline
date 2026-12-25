@@ -1,3 +1,6 @@
 # Extra dependency needed only inside the Docker image, where there is no
 # separate whisperx virtualenv: faster-whisper is installed directly here.
 faster-whisper>=1.0
+# faster-whisper 1.2.1 calls av.open(metadata_errors=...), which newer PyAV
+# releases removed: without this limit every transcription fails.
+av<18

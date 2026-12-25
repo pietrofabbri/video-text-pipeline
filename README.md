@@ -63,7 +63,8 @@ You need Python 3.10+, [ffmpeg](https://ffmpeg.org) and
 [tesseract](https://github.com/tesseract-ocr/tesseract) on your PATH,
 plus a Python environment with
 [faster-whisper](https://github.com/SYSTRAN/faster-whisper) installed
-(a plain `pip install faster-whisper` is enough — a full
+(a plain `pip install faster-whisper "av<18"` is enough: with newer
+PyAV releases faster-whisper 1.2.1 fails on every file — a full
 [whisperx](https://github.com/m-bain/whisperX) install works too and
 gives you a natural upgrade path to word-level alignment and speaker
 diarization later).
@@ -157,9 +158,10 @@ speech engine is always fake. GitHub Actions runs them on every push.
   busy or fast-changing screens.
 - Tested at moderate scale (single files up to a few GB) on CPU; there's
   no batching/parallelism across files yet.
-- The native path is tested end-to-end. The Docker image builds a
-  straightforward, standard setup but hasn't been build-tested yet on this
-  machine — if you try it and hit an issue, please open one.
+- The Docker image is built and tested by GitHub Actions on every push, with
+  a synthetic video and the real `base` model
+  (`tests/docker_end_to_end.sh`). Real lectures are a different matter: check
+  quality and speed on one of yours before launching hours of work.
 
 Issues and pull requests welcome.
 
