@@ -44,11 +44,11 @@ class RealToolsTest(unittest.TestCase):
     def ffmpeg(self, *args):
         subprocess.run(["ffmpeg", "-y", "-v", "error", *map(str, args)], check=True)
 
-    def slides(self, path):
+    def slides(self, path, seconds=30):
         parts = []
         for i, text in enumerate(SLIDES):
             (self.root / f"{i}.txt").write_text(text, encoding="utf-8")
-            parts += [f"color=white:s=960x540:d=30:r=2,drawtext=fontfile={FONT}:"
+            parts += [f"color=white:s=960x540:d={seconds}:r=2,drawtext=fontfile={FONT}:"
                       f"textfile={self.root / f'{i}.txt'}:fontsize=44:x=60:y=200[v{i}]"]
         joined = "".join(f"[v{i}]" for i in range(len(SLIDES)))
         self.ffmpeg("-filter_complex", ";".join(parts) + f";{joined}concat=n={len(SLIDES)}",
@@ -61,6 +61,13 @@ class RealToolsTest(unittest.TestCase):
         text = self.outputs()[0].read_text(encoding="utf-8")
         for time, slide in zip(["00:00:00", "00:00:30", "00:01:00"], SLIDES):
             self.assertIn(f"**[{time}]**\n\n{slide}", text)
+
+    def test_time_is_when_the_slide_is_on_screen(self):
+        self.slides(self.videos / "veloce.mp4", seconds=10)  # cambi a 10 e 20 secondi
+        self.run_app()
+        text = self.outputs()[0].read_text(encoding="utf-8")
+        self.assertIn(f"**[00:00:00]**\n\n{SLIDES[0]}", text)
+        self.assertIn(f"**[00:00:15]**\n\n{SLIDES[1]}", text)
 
     def test_audio_only_file_is_done(self):
         self.ffmpeg("-f", "lavfi", "-i", "sine=d=2", self.videos / "nota.wav")

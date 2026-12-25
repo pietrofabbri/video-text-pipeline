@@ -5,8 +5,11 @@ contenuti con slide (es. Master CS), non per video di solo movimento.
 
 Dedup: slide identiche restano a schermo per minuti, quindi confrontiamo ogni
 fotogramma col testo OCR del precedente e teniamo solo i cambi, con il loro
-timestamp di comparsa.
+timestamp di comparsa. La stessa slide viene letta ogni volta con qualche
+lettera diversa: vedi same_slide().
 """
+import difflib
+import re
 import subprocess
 import tempfile
 from pathlib import Path
@@ -23,6 +26,32 @@ def _format_timestamp(seconds: float) -> str:
 AUDIO_ONLY = "does not contain any stream"  # cosi' ffmpeg dice "non ci sono immagini"
 
 
+def _words(text: str) -> list:
+    """Parole di almeno 4 lettere e numeri: il resto e' spesso rumore dell'OCR."""
+    return [w for w in re.findall(r"\w+", text.lower())
+            if len(w) >= 4 or any(c.isdigit() for c in w)]
+
+
+def same_slide(text: str, last_text: str) -> bool:
+    """La stessa slide riletta con piccoli errori, senza niente di nuovo.
+
+    Nel dubbio risponde no: meglio un doppione che una slide persa. Basta una
+    parola nuova (un punto elenco appena comparso) o un numero diverso.
+    """
+    if text == last_text:
+        return True
+    new, old = _words(text), _words(last_text)
+    if not new or len(new) < len(old) / 2:
+        return False
+    known = set(old)
+    for word in set(new) - known:
+        if any(c.isdigit() for c in word):
+            return False
+        if not difflib.get_close_matches(word, known, n=1, cutoff=0.75):
+            return False
+    return True
+
+
 class OCRPipeline(Pipeline):
     name = "ocr"
 
@@ -32,8 +61,10 @@ class OCRPipeline(Pipeline):
 
         with tempfile.TemporaryDirectory(dir=workdir) as tmp:
             tmp = Path(tmp)
+            # round=up: il fotogramma N e' quello che si vede a N*interval secondi.
+            # Senza, ffmpeg prende quello di mezzo intervallo dopo.
             extract = subprocess.run(
-                ["ffmpeg", "-hide_banner", "-v", "error", "-i", str(source_file), "-vf", f"fps=1/{interval}",
+                ["ffmpeg", "-hide_banner", "-v", "error", "-i", str(source_file), "-vf", f"fps=1/{interval}:round=up",
                  "-qscale:v", "3", str(tmp / "frame_%06d.png")],
                 capture_output=True, text=True,
             )
@@ -47,7 +78,7 @@ class OCRPipeline(Pipeline):
 
             frames = sorted(tmp.glob("frame_*.png"))
             entries = []
-            last_text = None
+            last_text = ""
             failures = []
             for i, frame in enumerate(frames):
                 ocr = subprocess.run(
@@ -60,7 +91,7 @@ class OCRPipeline(Pipeline):
                         break  # non e' un fotogramma rovinato: tesseract non funziona
                     continue
                 text = ocr.stdout.strip()
-                if text and text != last_text:
+                if text and not same_slide(text, last_text):
                     ts = _format_timestamp(i * interval)
                     entries.append((ts, text))
                     last_text = text
