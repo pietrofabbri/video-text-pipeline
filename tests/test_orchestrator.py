@@ -224,6 +224,23 @@ class OrchestratorTest(unittest.TestCase):
         self.run_app()
         self.assertEqual(self.statuses(), ["done"])
 
+    def test_retry_does_not_transcribe_again(self):
+        self.video("lezione.mp4", "uno")
+        self.run_app(FAKE_TESSERACT="ko")
+        self.run_app()
+        self.assertNotIn("whisper", self.calls())
+        self.assertIn("perché uno", self.outputs()[0].read_text(encoding="utf-8"))
+        self.assertEqual(self.statuses(), ["done"])
+        self.assertEqual(list((self.manifest_path.parent / "partial").iterdir()), [])
+
+    def test_changed_settings_transcribe_again(self):
+        self.video("lezione.mp4", "uno")
+        self.run_app(FAKE_TESSERACT="ko")
+        (self.config / "pipelines.yaml").write_text(yaml.safe_dump(
+            {"default": {"pipelines": ["whisperx", "ocr"], "whisperx": {"model": "medium"}}}))
+        self.run_app()
+        self.assertIn("whisper", self.calls())
+
     def test_one_bad_frame_keeps_the_others(self):
         self.video("lezione.mp4", "uno")
         self.run_app(FAKE_TESSERACT="ko-2")

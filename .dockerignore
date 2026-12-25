@@ -1,0 +1,15 @@
+.git
+.github
+.venv
+tools/.venv
+**/__pycache__
+config/local.yaml
+config/pipelines.local.yaml
+data/
+output/
+transcripts/
+tests/
+*.mov
+*.mp4
+*.mp3
+*.wav

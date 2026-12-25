@@ -34,7 +34,8 @@ One `##` section per pipeline, in the order it ran (the order of
 `pipelines` in `config/pipelines.yaml` for that category). If a pipeline
 fails, its section stays and holds the error message (plus whatever was read
 before the error): the manifest marks the file `error`, and the next run
-retries it from scratch, no `--force` needed. If a `--force` run fails on a file
+retries only what failed, no `--force` needed (what succeeded is kept in
+`partial/`, next to the registry, until the file is complete). If a `--force` run fails on a file
 that was already done, the good transcript is kept.
 
 ## Categories (config/pipelines.yaml)

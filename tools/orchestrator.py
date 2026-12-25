@@ -19,6 +19,7 @@ qui sotto, e referenziala per nome in config/pipelines.yaml. Nient'altro cambia.
 import argparse
 import json
 import sys
+from dataclasses import asdict
 from datetime import datetime, timezone
 from pathlib import Path
 
@@ -177,8 +178,17 @@ def main():
         results = []
         for pname in pipeline_names:
             print(f"  -> {pname}...")
-            result = run_pipeline(pname, source_file, cat_cfg.get(pname, {}), local_cfg,
-                                  transcripts_dir)
+            settings = cat_cfg.get(pname) or {}
+            partial = manifest.partial_path(h, pname, settings)
+            if partial.exists() and not args.force and not args.only:
+                # Una trascrizione puo' costare ore: non si rifa' perche' e' fallito l'OCR.
+                result = PipelineResult(**json.loads(partial.read_text(encoding="utf-8")))
+                print("     gia' riuscita al lancio precedente")
+            else:
+                result = run_pipeline(pname, source_file, settings, local_cfg, transcripts_dir)
+                if result.success and not args.only:
+                    partial.parent.mkdir(exist_ok=True)
+                    write_atomic(partial, json.dumps(asdict(result), ensure_ascii=False))
             results.append(result)
             print(f"     {'ok' if result.success else 'ERRORE: ' + result.error}")
 
@@ -197,6 +207,8 @@ def main():
         write_atomic(out_path, markdown)
         manifest.mark(h, status="done" if ok else "error",
                       source_path=str(source_file), output_path=str(out_path))
+        if ok:
+            manifest.drop_partials(h)
 
     print(f"\nElaborati: {processed} file. Con errori: {failed}.")
     return 1 if failed else 0

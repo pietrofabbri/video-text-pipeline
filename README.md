@@ -37,7 +37,8 @@ source video/audio
 Everything already processed is tracked by content hash in
 `data/manifest.json`, so re-running the orchestrator is always safe and
 never redoes finished work — renaming a source file doesn't fool it,
-and interrupting a run loses at most the one file in progress. The
+and interrupting a run loses at most the
+pipeline in progress. The
 exit code is 1 if any file had errors; those are retried on the next run.
 
 ## Design goals
@@ -96,8 +97,11 @@ docker run --rm \
   -v "$(pwd)/config/local.yaml:/app/config/local.yaml" \
   -v "/path/to/your/videos:/data/source:ro" \
   -v "$(pwd)/output:/data/output" \
+  -v video-text-models:/root/.cache/huggingface \
   video-text-pipeline --limit 1
 ```
+
+The last volume keeps the speech model, so it is downloaded only once.
 
 ## Configuring categories
 
@@ -136,8 +140,10 @@ frontmatter fields, and for how to add a new pipeline.
 python3 -m unittest discover -s tests
 ```
 
-They run the real orchestrator with fake ffmpeg, tesseract and speech
-engine, so they need only PyYAML. GitHub Actions runs them on every push.
+Most run the real orchestrator with fake ffmpeg, tesseract and speech
+engine. `test_real_tools.py` builds a short video with slides and reads it
+with the real ffmpeg and tesseract (skipped if they are missing); the
+speech engine is always fake. GitHub Actions runs them on every push.
 
 ## Current limitations
 

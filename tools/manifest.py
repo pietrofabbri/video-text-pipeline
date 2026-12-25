@@ -43,6 +43,18 @@ class Manifest:
         """Dove sta la trascrizione di questo contenuto, se gia' registrata."""
         return self.data.get(key, {}).get("output_path")
 
+    def partial_path(self, key: str, pipeline: str, settings: dict) -> Path:
+        """Dove tenere una parte riuscita di un file che non e' ancora completo.
+
+        Le impostazioni fanno parte del nome: se cambi modello, si rifa'.
+        """
+        tag = hashlib.sha256(json.dumps(settings, sort_keys=True).encode()).hexdigest()[:8]
+        return self.path.parent / "partial" / f"{key}-{pipeline}-{tag}.json"
+
+    def drop_partials(self, key: str):
+        for path in (self.path.parent / "partial").glob(f"{key}-*.json"):
+            path.unlink()
+
     def mark(self, key: str, **fields):
         self.data[key] = {**self.data.get(key, {}), **fields}
         write_atomic(self.path, json.dumps(self.data, indent=2, ensure_ascii=False))

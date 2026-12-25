@@ -20,6 +20,9 @@ def _format_timestamp(seconds: float) -> str:
     return f"{h:02d}:{m:02d}:{s:02d}"
 
 
+AUDIO_ONLY = "does not contain any stream"  # cosi' ffmpeg dice "non ci sono immagini"
+
+
 class OCRPipeline(Pipeline):
     name = "ocr"
 
@@ -30,10 +33,14 @@ class OCRPipeline(Pipeline):
         with tempfile.TemporaryDirectory(dir=workdir) as tmp:
             tmp = Path(tmp)
             extract = subprocess.run(
-                ["ffmpeg", "-i", str(source_file), "-vf", f"fps=1/{interval}",
+                ["ffmpeg", "-hide_banner", "-v", "error", "-i", str(source_file), "-vf", f"fps=1/{interval}",
                  "-qscale:v", "3", str(tmp / "frame_%06d.png")],
                 capture_output=True, text=True,
             )
+            if extract.returncode != 0 and AUDIO_ONLY in extract.stderr:
+                # Un file solo audio non e' un errore: non c'e' niente da leggere.
+                return PipelineResult(True, "Testo a schermo (OCR)",
+                                       "*(file solo audio: nessuno schermo da leggere)*")
             if extract.returncode != 0:
                 return PipelineResult(False, "Testo a schermo (OCR)", "",
                                        error=f"ffmpeg fallito: {extract.stderr[-1500:]}")
