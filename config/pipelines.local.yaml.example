@@ -24,6 +24,8 @@ categories:
     whisperx:
       model: "small"
       language: "it"
+      # voce lontana dal microfono: toglie i bassi e pareggia il volume
+      audio_filter: "highpass=f=120,dynaudnorm=f=250:g=15:m=30"
 
 default:
   pipelines: ["whisperx"]

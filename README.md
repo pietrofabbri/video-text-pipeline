@@ -132,6 +132,18 @@ to `config/pipelines.local.yaml`: it is git-ignored and, when present, is
 used instead of `config/pipelines.yaml`. Speech-to-text also accepts
 `timeout_minutes` (default 360) for very long recordings.
 
+A voice recorded from far away, in a noisy room, can be mistaken for noise and
+skipped. When less than a quarter of the audio is recognised as speech, the
+transcript says so. If people do talk in that video, clean the audio first with
+any ffmpeg filter:
+
+```yaml
+whisperx:
+  model: "small"
+  language: "en"
+  audio_filter: "highpass=f=120,dynaudnorm=f=250:g=15:m=30"
+```
+
 See `CONVENTIONS.md` for the full spec of categories, output paths and
 frontmatter fields, and for how to add a new pipeline.
 

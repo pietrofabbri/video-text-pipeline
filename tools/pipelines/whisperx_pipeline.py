@@ -6,6 +6,7 @@ e formattazione: nessuna dipendenza ML nel processo principale.
 import json
 import os
 import subprocess
+import tempfile
 from pathlib import Path
 
 from .base import Pipeline, PipelineResult
@@ -17,10 +18,31 @@ def _format_timestamp(seconds: float) -> str:
     return f"{h:02d}:{m:02d}:{s:02d}"
 
 
+# Sotto questa quota di parlato la trascrizione lo dice: o il video e' quasi muto,
+# o la voce e' coperta dal rumore e il filtro voce l'ha scartata.
+LOW_SPEECH = 0.25
+
+
 class WhisperXPipeline(Pipeline):
     name = "whisperx"
 
     def run(self, source_file: Path, workdir: Path) -> PipelineResult:
+        audio_filter = self.settings.get("audio_filter")
+        if not audio_filter:
+            return self._transcribe(source_file)
+        with tempfile.TemporaryDirectory(dir=workdir) as tmp:
+            cleaned = Path(tmp) / "audio.wav"
+            clean = subprocess.run(
+                ["ffmpeg", "-nostdin", "-hide_banner", "-v", "error", "-i", str(source_file),
+                 "-vn", "-af", audio_filter, "-ac", "1", "-ar", "16000", str(cleaned)],
+                capture_output=True, text=True,
+            )
+            if clean.returncode != 0:
+                return PipelineResult(False, "Trascrizione (voce)", "",
+                                       error=f"ffmpeg (audio_filter) fallito: {clean.stderr[-1500:]}")
+            return self._transcribe(cleaned)
+
+    def _transcribe(self, source_file: Path) -> PipelineResult:
         python_bin = self.local_config.get("whisperx_env_python")
         if not python_bin or not Path(python_bin).exists():
             return PipelineResult(False, "Trascrizione (voce)", "",
@@ -60,7 +82,12 @@ class WhisperXPipeline(Pipeline):
             lines.append(f"**[{ts}]** {seg['text']}")
 
         markdown = "\n\n".join(lines) if lines else "*(nessun parlato rilevato)*"
-        return PipelineResult(
-            True, "Trascrizione (voce)", markdown,
-            extra_metadata={"whisperx_model": model_size, "whisperx_language": data.get("language")},
-        )
+        metadata = {"whisperx_model": model_size, "whisperx_language": data.get("language")}
+        seconds, speech = data.get("seconds"), data.get("speech_seconds")
+        if seconds and speech is not None:
+            metadata["speech_seconds"], metadata["audio_seconds"] = round(speech), round(seconds)
+            if speech < seconds * LOW_SPEECH:
+                markdown = (f"*(attenzione: voce riconosciuta in {round(speech)} secondi su "
+                            f"{round(seconds)}. Se nel video si parla di piu', prova `audio_filter`: "
+                            f"vedi README)*\n\n{markdown}")
+        return PipelineResult(True, "Trascrizione (voce)", markdown, extra_metadata=metadata)
