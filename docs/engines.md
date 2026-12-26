@@ -67,4 +67,5 @@ M1 Pro with mlx-whisper and Apple Vision, before and after the changes below:
 - For the Tai Chi class both changes lost whole counts: `style: plain` keeps
   Whisper as it comes.
 - The time of a sentence split from a long line is estimated: about a second off
-  in three checks.
+  in three checks. Sentences that Whisper joins across a long pause are split too,
+  so each stays under its own slide.

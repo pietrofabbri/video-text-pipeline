@@ -22,7 +22,7 @@ for name, text in (("a", "Perché la musica è cultura"), ("b", "Il costo è lin
     img.save(f"{sys.argv[1]}/{name}.png")
 PY
 for x in a b; do
-  ffmpeg -y -v error -loop 1 -framerate 10 -i "$work/$x.png" -i "$work/$x.aiff" -af apad -ar 44100 -ac 1 -t 8 \
+  ffmpeg -y -v error -loop 1 -framerate 10 -i "$work/$x.png" -i "$work/$x.aiff" -af apad -ar 44100 -ac 1 -t 14 \
     -pix_fmt yuv420p "$work/$x.mp4"
 done
 printf "file '%s'\nfile '%s'\n" "$work/a.mp4" "$work/b.mp4" > "$work/list.txt"
