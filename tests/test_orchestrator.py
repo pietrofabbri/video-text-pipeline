@@ -86,7 +86,7 @@ class OrchestratorTest(unittest.TestCase):
 
     def write_pipelines(self, names, filename="pipelines.yaml"):
         (self.config / filename).write_text(yaml.safe_dump(
-            {"categories": {}, "default": {"pipelines": names}}), encoding="utf-8")
+            {"categories": {}, "default": {"pipelines": names, "ocr": {"engine": "tesseract"}}}), encoding="utf-8")
 
     def video(self, name, content):
         path = self.videos / name
@@ -237,7 +237,8 @@ class OrchestratorTest(unittest.TestCase):
         self.video("lezione.mp4", "uno")
         self.run_app(FAKE_TESSERACT="ko")
         (self.config / "pipelines.yaml").write_text(yaml.safe_dump(
-            {"default": {"pipelines": ["whisperx", "ocr"], "whisperx": {"model": "medium"}}}))
+            {"default": {"pipelines": ["whisperx", "ocr"], "whisperx": {"model": "medium"},
+                         "ocr": {"engine": "tesseract"}}}))
         self.run_app()
         self.assertIn("whisper", self.calls())
 

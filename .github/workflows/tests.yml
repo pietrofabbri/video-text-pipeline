@@ -31,4 +31,5 @@ jobs:
           python-version: "3.12"
       - run: brew install ffmpeg
       - run: pip install -q -r tools/requirements.txt pillow faster-whisper "av<18" mlx-whisper
+      - run: python3 -m unittest discover -s tests
       - run: bash tests/mac_end_to_end.sh
