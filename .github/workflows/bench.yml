@@ -1,0 +1,29 @@
+name: bench
+on:
+  workflow_dispatch:
+  push:
+    branches: [cantiere/motori]
+    paths: ["tests/bench/**", ".github/workflows/bench.yml"]
+permissions:
+  contents: read
+jobs:
+  speech:
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - only: fw-small,fw-turbo
+          - only: fw-turbo+slides,fw-turbo+filter
+          - only: fw-turbo+filter-vad
+          - only: mlx-turbo,mlx-turbo+slides,mlx-turbo+filter-vad
+          - only: mlx-large,parakeet
+    runs-on: macos-15
+    timeout-minutes: 90
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - run: brew install ffmpeg
+      - run: pip install -q faster-whisper "av<18" mlx-whisper parakeet-mlx numpy
+      - run: python tests/bench/bench_speech.py --clips 40 --only "${{ matrix.only }}"
