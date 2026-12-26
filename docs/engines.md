@@ -20,7 +20,11 @@ mean nothing.
 | turbo + names from the slides (mlx-whisper prompt) | 3.5% | 9.2% | 70% | no gain on names |
 
 Speed is not in the table: GitHub's Macs are virtual machines and say little
-about a real one. No setting rescues a voice recorded from far away: use a
+about a real one. On an M1 Pro (16 GB), 5 minutes of synthetic voice with
+`large-v3-turbo` took 72 seconds with faster-whisper and 18 with mlx-whisper
+(three runs each, all within 2 seconds of the mean; 0.5% of the words differ).
+
+No setting rescues a voice recorded from far away: use a
 microphone close to who speaks.
 
 ## Slides: characters wrong
