@@ -38,6 +38,10 @@ retries only what failed, no `--force` needed (what succeeded is kept in
 `partial/`, next to the registry, until the file is complete). If a `--force` run fails on a file
 that was already done, the good transcript is kept.
 
+With `timeline: true` in the category, the sections are merged into one, in
+order of time: each screen, then what was said while it was up. If a pipeline
+failed or found nothing, the separate sections stay, so nothing gets lost.
+
 ## Categories (config/pipelines.yaml)
 
 A category is identified by a substring (`match`) searched for in the

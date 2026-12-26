@@ -19,6 +19,9 @@ class PipelineResult:
     content_markdown: str       # testo gia' pronto in markdown
     extra_metadata: dict = field(default_factory=dict)  # finisce nel frontmatter YAML
     error: str = ""
+    # Lo stesso contenuto a pezzi, [secondi, markdown]: serve a intrecciare le
+    # pipeline nel tempo quando la categoria chiede `timeline: true`.
+    entries: list = field(default_factory=list)
 
 
 class Pipeline:

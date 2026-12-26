@@ -57,7 +57,8 @@ class WhisperXPipeline(Pipeline):
 
         try:
             proc = subprocess.run(
-                [python_bin, script, str(source_file), model_size, language],
+                [python_bin, script, str(source_file), model_size, language,
+                 self.settings.get("engine", "auto")],
                 capture_output=True, text=True, encoding="utf-8",
                 timeout=timeout_minutes * 60,
                 env={**os.environ, "PYTHONIOENCODING": "utf-8"},
@@ -82,7 +83,7 @@ class WhisperXPipeline(Pipeline):
             lines.append(f"**[{ts}]** {seg['text']}")
 
         markdown = "\n\n".join(lines) if lines else "*(nessun parlato rilevato)*"
-        metadata = {"whisperx_model": model_size, "whisperx_language": data.get("language")}
+        metadata = {"whisperx_engine": data.get("engine"), "whisperx_model": model_size, "whisperx_language": data.get("language")}
         seconds, speech = data.get("seconds"), data.get("speech_seconds")
         if seconds and speech is not None:
             metadata["speech_seconds"], metadata["audio_seconds"] = round(speech), round(seconds)
@@ -90,4 +91,5 @@ class WhisperXPipeline(Pipeline):
                 markdown = (f"*(attenzione: voce riconosciuta in {round(speech)} secondi su "
                             f"{round(seconds)}. Se nel video si parla di piu', prova `audio_filter`: "
                             f"vedi README)*\n\n{markdown}")
-        return PipelineResult(True, "Trascrizione (voce)", markdown, extra_metadata=metadata)
+        return PipelineResult(True, "Trascrizione (voce)", markdown, extra_metadata=metadata,
+                               entries=[[seg["start"], line] for seg, line in zip(data["segments"], lines)])

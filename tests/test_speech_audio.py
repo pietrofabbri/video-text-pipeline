@@ -48,6 +48,12 @@ class SpeechAudioTest(unittest.TestCase):
         self.assertIn("highpass=f=120", clean)
         self.assertIn(clean[-1], transcribe)
 
+    def test_engine_setting(self):
+        self.run_pipeline()
+        self.assertEqual(self.commands[0][-1], "auto")
+        self.run_pipeline(engine="mlx-whisper")
+        self.assertEqual(self.commands[0][-1], "mlx-whisper")
+
     def test_wrong_filter_is_an_error(self):
         result = self.run_pipeline(audio_filter="boh", ffmpeg_code=1)
         self.assertFalse(result.success)
