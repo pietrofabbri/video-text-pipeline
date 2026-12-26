@@ -26,7 +26,7 @@ source video/audio
        |            based on the file's path
        v
  [ pipeline 1: speech -> text  ]   (WhisperXPipeline / faster-whisper)
- [ pipeline 2: on-screen text  ]   (OCRPipeline: ffmpeg + tesseract)
+ [ pipeline 2: on-screen text  ]   (OCRPipeline: ffmpeg + tesseract or Apple Vision)
  [ pipeline N: ... ]               <- add your own, see below
        |
        v
@@ -156,6 +156,16 @@ what was said while it was up. Add `timeline: true` to the category:
 
 A new screen is noticed within `frame_interval_seconds`: lower it for a tighter
 match.
+
+On a Mac with an Apple chip two faster or better engines are used on their own
+when installed. `engine:` under `whisperx` or `ocr` forces one.
+
+| Install | Where | Effect |
+|---|---|---|
+| `pip install mlx-whisper` | next to faster-whisper | speech runs on the GPU, same model and quality |
+| `pip install ocrmac` (already in `requirements.txt`) | the orchestrator's Python | slides read by Apple Vision, no tesseract needed |
+
+What was tried and left out, with the numbers: `docs/engines.md`.
 
 See `CONVENTIONS.md` for the full spec of categories, output paths and
 frontmatter fields, and for how to add a new pipeline.

@@ -1,6 +1,6 @@
 """Compare slide readers on simulated Italian slides, compressed like a video.
 
-    python tests/bench_ocr.py [--slides 24]
+    python tests/bench/bench_slides.py [--slides 24]
 
 Text: Google FLEURS, Italian test sentences (CC BY 4.0), downloaded at run time and never stored here.
 Three styles: sharp, small and heavily compressed, and a slide filmed in a room (tilted, dim, blurred).
@@ -21,7 +21,7 @@ from pathlib import Path
 import numpy as np
 from PIL import Image, ImageDraw, ImageEnhance, ImageFilter, ImageFont
 
-sys.path.insert(0, str(Path(__file__).parent / "bench"))
+sys.path.insert(0, str(Path(__file__).parent))
 from bench_speech import FLEURS, errors
 
 FONTS = ["/System/Library/Fonts/Helvetica.ttc", "/System/Library/Fonts/Supplemental/Arial.ttf",

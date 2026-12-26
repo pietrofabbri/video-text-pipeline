@@ -18,9 +18,6 @@ def _format_timestamp(seconds: float) -> str:
     return f"{h:02d}:{m:02d}:{s:02d}"
 
 
-# Impostazioni passate cosi' come sono a _run_whisperx.py, che le spiega.
-ENGINE_OPTIONS = ("engine", "vocabulary", "vad_audio_filter")
-
 # Sotto questa quota di parlato la trascrizione lo dice: o il video e' quasi muto,
 # o la voce e' coperta dal rumore e il filtro voce l'ha scartata.
 LOW_SPEECH = 0.25
@@ -56,12 +53,12 @@ class WhisperXPipeline(Pipeline):
         # Su CPU una lezione lunga supera facilmente l'ora: il limite serve solo
         # a non restare bloccati per sempre su un file.
         timeout_minutes = self.settings.get("timeout_minutes", 360)
-        options = {k: self.settings[k] for k in ENGINE_OPTIONS if self.settings.get(k)}
         script = str(Path(__file__).parent / "_run_whisperx.py")
 
         try:
             proc = subprocess.run(
-                [python_bin, script, str(source_file), model_size, language, json.dumps(options)],
+                [python_bin, script, str(source_file), model_size, language,
+                 self.settings.get("engine", "auto")],
                 capture_output=True, text=True, encoding="utf-8",
                 timeout=timeout_minutes * 60,
                 env={**os.environ, "PYTHONIOENCODING": "utf-8"},

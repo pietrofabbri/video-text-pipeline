@@ -9,7 +9,6 @@ Prints word error rate, how many of the slide terms were heard, invented slide t
 """
 import argparse
 import csv
-import io
 import json
 import platform
 import random
@@ -114,28 +113,25 @@ def main():
     ref, audio = [w for c in clips for w in words(c[1])], build(clips)
     seconds = len(audio["clean"]) / RATE
     print(f"{platform.platform()} {platform.machine()} | {len(clips)} voices, {seconds / 60:.1f} min, {len(ref)} words, {len(said)} terms on slides", flush=True)
-    hot = said + never
-    random.Random(2).shuffle(hot)
     script = Path(__file__).resolve().parents[2] / "tools/pipelines/_run_whisperx.py"
-    clean_f = "highpass=f=120,dynaudnorm=f=250:g=15:m=30"
     turbo = "large-v3-turbo"
     cases = {
-        "fw-small": ("small", {}), "fw-turbo": (turbo, {}), "fw-turbo+slides": (turbo, {"vocabulary": hot}),
-        "fw-turbo+filter": (turbo, {"audio_filter": clean_f}), "fw-turbo+filter-vad": (turbo, {"vad_audio_filter": clean_f}),
-        "mlx-turbo": (turbo, {"engine": "mlx-whisper"}), "mlx-turbo+slides": (turbo, {"engine": "mlx-whisper", "vocabulary": hot}),
-        "mlx-turbo+filter-vad": (turbo, {"engine": "mlx-whisper", "vad_audio_filter": clean_f}),
-        "mlx-large": ("large-v3", {"engine": "mlx-whisper"}),
-        "parakeet": ("parakeet-tdt-0.6b-v3", {"engine": "parakeet-mlx"}),
+        "fw-small": ("small", "faster-whisper", ""), "fw-turbo": (turbo, "faster-whisper", ""),
+        "mlx-turbo": (turbo, "mlx-whisper", ""),
+        "fw-turbo+filter": (turbo, "faster-whisper", "highpass=f=120,dynaudnorm=f=250:g=15:m=30"),
     }
     chosen = a.only.split(",") if a.only else list(cases)
     print(f"{'engine':22}{'audio':9}{'WER':>7}{'terms':>8}{'invented':>10}{'heard':>8}{'x real time':>13}")
     for name in chosen:
-        model, opt = cases[name]
+        model, engine, audio_filter = cases[name]
         for kind, x in audio.items():
             f = folder / f"{kind}.wav"
             save(f, x)
             t0 = time.time()
-            r = subprocess.run([sys.executable, str(script), str(f), model, "it", json.dumps(opt)], capture_output=True, text=True)
+            if audio_filter:
+                source, f = f, folder / f"{kind}-filtered.wav"
+                subprocess.run(["ffmpeg", "-y", "-v", "error", "-i", str(source), "-af", audio_filter, "-ar", str(RATE), str(f)], check=True)
+            r = subprocess.run([sys.executable, str(script), str(f), model, "it", engine], capture_output=True, text=True)
             took = time.time() - t0
             if r.returncode:
                 print(f"{name:22}{kind:9} FAILED {r.stderr[-600:]}", flush=True)

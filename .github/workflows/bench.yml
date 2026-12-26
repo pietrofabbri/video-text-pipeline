@@ -1,22 +1,14 @@
+# Launched by hand: compares engines on public Italian voices and simulated slides.
 name: bench
-on:
-  workflow_dispatch:
-  push:
-    branches: [cantiere/motori]
-    paths: ["tests/bench/**", ".github/workflows/bench.yml"]
+on: workflow_dispatch
 permissions:
   contents: read
 jobs:
-  speech:
+  mac:
     strategy:
       fail-fast: false
       matrix:
-        include:
-          - only: fw-small,fw-turbo
-          - only: fw-turbo+slides,fw-turbo+filter
-          - only: fw-turbo+filter-vad
-          - only: mlx-turbo,mlx-turbo+slides,mlx-turbo+filter-vad
-          - only: mlx-large,parakeet
+        run: ["bench_speech.py --clips 40 --only fw-small,fw-turbo", "bench_speech.py --clips 40 --only mlx-turbo", "bench_slides.py"]
     runs-on: macos-15
     timeout-minutes: 90
     steps:
@@ -24,6 +16,6 @@ jobs:
       - uses: actions/setup-python@v5
         with:
           python-version: "3.12"
-      - run: brew install ffmpeg
-      - run: pip install -q faster-whisper "av<18" mlx-whisper parakeet-mlx numpy
-      - run: python tests/bench/bench_speech.py --clips 40 --only "${{ matrix.only }}"
+      - run: brew install ffmpeg tesseract tesseract-lang
+      - run: pip install -q faster-whisper "av<18" mlx-whisper ocrmac rapidocr onnxruntime pillow numpy
+      - run: python tests/bench/${{ matrix.run }}
