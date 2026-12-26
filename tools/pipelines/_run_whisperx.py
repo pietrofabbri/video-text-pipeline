@@ -25,7 +25,7 @@ import re
 import sys
 
 RATE = 16000
-LONG_PAUSE = 5   # secondi
+LONG_PAUSE = 3   # secondi di silenzio vero
 NEAR_PAUSE = 3   # secondi: errore possibile dell'orario stimato di una frase
 LONG_LINE = 10   # secondi: oltre, una riga si divide a fine frase
 PAD = 0.4  # secondi tenuti prima e dopo ogni pezzo di voce
@@ -70,12 +70,17 @@ def with_mlx(speech, model, language, options):
 ENGINES = {"faster-whisper": with_faster_whisper, "mlx-whisper": with_mlx}
 
 
+def silence(end, start):
+    """Tra due pezzi di voce il silenzio e' piu' lungo del vuoto: ognuno ne tiene PAD secondi."""
+    return start - end + 2 * PAD
+
+
 def long_pauses(chunks):
     """Gli istanti dell'audio senza silenzi in cui nel video c'e' una pausa lunga."""
     pauses, done = [], 0.0
     for (a, b), (following, _) in zip(chunks, chunks[1:]):
         done += b - a
-        if following - b > LONG_PAUSE:
+        if silence(b, following) > LONG_PAUSE:
             pauses.append(done)
     return pauses
 
@@ -113,7 +118,7 @@ def original_times(start, end, chunks):
         offsets.append(offsets[-1] + b - a)
     inside = [min(end, offsets[i + 1]) - max(start, offsets[i]) for i in range(len(chunks))]
     most = inside.index(max(inside))
-    if most > 0 and inside[most] > 0 and chunks[most][0] - chunks[most - 1][1] > LONG_PAUSE:
+    if most > 0 and inside[most] > 0 and silence(chunks[most - 1][1], chunks[most][0]) > LONG_PAUSE:
         start = max(start, offsets[most])
     first = last = None
     done = 0.0

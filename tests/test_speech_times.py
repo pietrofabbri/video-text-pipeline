@@ -61,7 +61,8 @@ class SpeechTimesTest(unittest.TestCase):
         self.assertEqual([original_times(a, b, chunks)[0] for a, b, _ in lines], [0, 12.4])
 
     def test_a_short_pause_does_not_split(self):
-        self.assertEqual(long_pauses([(0, 3), (5, 8)]), [])
+        self.assertEqual(long_pauses([(0, 3), (5, 8)]), [])      # 2,8 secondi di silenzio
+        self.assertEqual(long_pauses([(0, 3), (7.2, 10)]), [3])  # 5 secondi
 
     def test_a_pause_in_the_middle_of_a_sentence_does_not_move_the_others(self):
         text = "Una frase lunghissima che continua a lungo e non finisce prima della pausa ma molto dopo. Fine."
