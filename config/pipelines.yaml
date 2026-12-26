@@ -15,13 +15,14 @@ categories:
       model: "small"
       language: "en"
     ocr:
-      frame_interval_seconds: 15
+      frame_interval_seconds: 5
       language: "eng"
 
   "workout-videos":
     match: "workout"
     pipelines: ["whisperx"]      # movement videos: little on-screen text, skip OCR
     whisperx:
+      style: "plain"             # short instructions and counts, not sentences
       model: "small"
       language: "en"
 

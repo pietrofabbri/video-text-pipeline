@@ -154,6 +154,9 @@ what was said while it was up. Add `timeline: true` to the category:
   pipelines: ["whisperx", "ocr"]
 ```
 
+A slide that grows one row at a time is written once, complete, at the time it
+first appeared. Small reading differences do not repeat it.
+
 A new screen is noticed within `frame_interval_seconds`: lower it for a tighter
 match.
 
@@ -166,6 +169,9 @@ when installed. `engine:` under `whisperx` or `ocr` forces one.
 | `pip install ocrmac` (already in `requirements.txt`) | the orchestrator's Python | slides read by Apple Vision, no tesseract needed |
 
 What was tried and left out, with the numbers: `docs/engines.md`.
+
+Speech is transcribed for people who talk in sentences. For short instructions
+and repeated counts, as in a movement class, add `style: plain` under `whisperx`.
 
 See `CONVENTIONS.md` for the full spec of categories, output paths and
 frontmatter fields, and for how to add a new pipeline.

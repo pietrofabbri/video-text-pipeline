@@ -5,11 +5,14 @@ installati). E' l'unico punto di contatto tra l'orchestratore leggero e l'ambien
 ML pesante: se un domani sposti/aggiorni whisperx_env, cambi solo il percorso in
 config/local.yaml, non questo codice.
 
-Uso: python3 _run_whisperx.py <file_audio_o_video> <modello> <lingua> [motore]
+Uso: python3 _run_whisperx.py <file_audio_o_video> <modello> <lingua> [motore] [stile]
 
 Motore: "faster-whisper" (processore), "mlx-whisper" (scheda grafica dei Mac con chip
 Apple) oppure "auto", il predefinito: mlx-whisper se e' installato, altrimenti
 faster-whisper. Il modello e' lo stesso, quindi anche la qualita'.
+
+Stile: "lecture" (predefinito) per chi parla a frasi; "plain" lascia Whisper com'e' di
+serie, e va meglio per istruzioni brevi e conteggi ripetuti, come in una lezione di movimento.
 
 Stampa su stdout un JSON: {"segments": [{"start":.., "end":.., "text":".."}, ...],
 "language": .., "engine": motore usato, "seconds": durata dell'audio,
@@ -18,12 +21,22 @@ Stampa su stdout un JSON: {"segments": [{"start":.., "end":.., "text":".."}, ...
 import importlib.util
 import json
 import platform
+import re
 import sys
 
 RATE = 16000
-PAD = 0.4   # secondi tenuti prima e dopo ogni pezzo di voce
+LONG_PAUSE = 5   # secondi
+LONG_LINE = 10   # secondi: oltre, una riga si divide a fine frase
+PAD = 0.4  # secondi tenuti prima e dopo ogni pezzo di voce
 MLX_MODELS = {"large-v3-turbo": "mlx-community/whisper-large-v3-turbo",
               "turbo": "mlx-community/whisper-large-v3-turbo"}
+
+# Whisper imita lo stile di cio' che ha appena scritto: se comincia senza punteggiatura puo'
+# andare avanti cosi' per tutta la lezione. Una frase d'esempio lo mette sulla strada giusta. Per
+# lo stesso motivo non gli si fa rileggere il testo di prima (condition_on_previous_text): su due
+# lezioni vere, un difetto nato a meta' (righe di due parole, frasi inventate) durava fino in fondo.
+EXAMPLES = {"it": "Buongiorno a tutti. Oggi vediamo tre punti: il primo, il secondo e il terzo. Cominciamo?",
+            "en": "Good morning, everyone. Today we will see three points: the first, the second and the third. Shall we?"}
 
 
 def choose_engine(wanted):
@@ -33,15 +46,22 @@ def choose_engine(wanted):
     return "mlx-whisper" if apple and importlib.util.find_spec("mlx_whisper") else "faster-whisper"
 
 
-def with_faster_whisper(speech, model, language):
+def style_options(style, language):
+    if style == "plain":
+        return {}
+    return {"initial_prompt": EXAMPLES.get(language), "condition_on_previous_text": False}
+
+
+def with_faster_whisper(speech, model, language, options):
     from faster_whisper import WhisperModel
-    found, _ = WhisperModel(model, device="cpu", compute_type="int8").transcribe(speech, language=language)
+    found, _ = WhisperModel(model, device="cpu", compute_type="int8").transcribe(
+        speech, language=language, **options)
     return [(s.start, s.end, s.text) for s in found]
 
 
-def with_mlx(speech, model, language):
+def with_mlx(speech, model, language, options):
     import mlx_whisper
-    found = mlx_whisper.transcribe(speech, language=language,
+    found = mlx_whisper.transcribe(speech, language=language, **options,
                                    path_or_hf_repo=MLX_MODELS.get(model, f"mlx-community/whisper-{model}-mlx"))
     return [(s["start"], s["end"], s["text"]) for s in found["segments"]]
 
@@ -49,12 +69,35 @@ def with_mlx(speech, model, language):
 ENGINES = {"faster-whisper": with_faster_whisper, "mlx-whisper": with_mlx}
 
 
+def split_long(start, end, text):
+    """Una riga lunga diventa una riga per frase; l'orario di ognuna e' stimato dalla lunghezza
+    del testo, con uno o due secondi di errore. Serve a tenere la voce vicina alla sua slide."""
+    text = text.strip()
+    sentences = re.split(r"(?<=[.!?])\s+", text)
+    if end - start <= LONG_LINE or len(sentences) == 1:
+        return [(start, end, text)]
+    lines, letters = [], sum(map(len, sentences))
+    for sentence in sentences:
+        stop = start + (end - start) * len(sentence) / letters
+        lines.append((start, stop, sentence))
+        letters, start = letters - len(sentence), stop
+    return lines
+
+
 def original_times(start, end, chunks):
     """Dai tempi dell'audio senza silenzi a quelli del video. chunks: [(inizio, fine)] in secondi.
 
     Un pezzo di voce comincia PAD secondi prima della voce, e i tempi del modello ballano un
     poco: vicino a una pausa si sceglie il lato dove c'e' davvero la frase. Senza, una frase
-    detta dopo una pausa lunga finirebbe sotto la schermata di prima."""
+    detta dopo una pausa lunga finirebbe sotto la schermata di prima. Se una frase sta a
+    cavallo della pausa, conta il pezzo di voce che ne contiene di piu'."""
+    offsets = [0.0]
+    for a, b in chunks:
+        offsets.append(offsets[-1] + b - a)
+    inside = [min(end, offsets[i + 1]) - max(start, offsets[i]) for i in range(len(chunks))]
+    most = inside.index(max(inside))
+    if most > 0 and inside[most] > 0 and chunks[most][0] - chunks[most - 1][1] > LONG_PAUSE:
+        start = max(start, offsets[most])
     first = last = None
     done = 0.0
     for i, (a, b) in enumerate(chunks):
@@ -68,7 +111,7 @@ def original_times(start, end, chunks):
     return first, max(first, last)
 
 
-def transcribe(engine, path, model, language):
+def transcribe(engine, path, model, language, style="lecture"):
     """Si toglie il silenzio, si trascrive il resto, si rimettono i tempi: uguale per tutti i motori."""
     import numpy as np
     from faster_whisper.audio import decode_audio
@@ -80,7 +123,9 @@ def transcribe(engine, path, model, language):
         return [], len(audio) / RATE, 0
     speech = np.concatenate([audio[c["start"]:c["end"]] for c in chunks])
     seconds = [(c["start"] / RATE, c["end"] / RATE) for c in chunks]
-    found = [(*original_times(a, b, seconds), text) for a, b, text in ENGINES[engine](speech, model, language)]
+    lines = [line for segment in ENGINES[engine](speech, model, language, style_options(style, language))
+             for line in split_long(*segment)]
+    found = [(*original_times(a, b, seconds), text) for a, b, text in lines]
     return found, len(audio) / RATE, len(speech) / RATE
 
 
@@ -89,7 +134,10 @@ def main():
     engine = choose_engine(sys.argv[4] if len(sys.argv) > 4 else "auto")
     if engine not in ENGINES:
         sys.exit(f"motore sconosciuto: {engine} (ci sono: auto, {', '.join(ENGINES)})")
-    found, seconds, speech = transcribe(engine, path, model, language)
+    style = sys.argv[5] if len(sys.argv) > 5 else "lecture"
+    if style not in ("lecture", "plain"):
+        sys.exit(f"stile sconosciuto: {style} (ci sono: lecture, plain)")
+    found, seconds, speech = transcribe(engine, path, model, language, style)
     print(json.dumps({"segments": [{"start": a, "end": b, "text": t.strip()} for a, b, t in found],
                       "language": language, "engine": engine,
                       "seconds": seconds, "speech_seconds": speech}, ensure_ascii=False))

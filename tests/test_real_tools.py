@@ -36,7 +36,7 @@ class RealToolsTest(unittest.TestCase):
             (self.bin / name).unlink()
         (self.config / "pipelines.yaml").write_text(yaml.safe_dump({"default": {
             "pipelines": ["whisperx", "ocr"],
-            "ocr": {"language": "ita", "frame_interval_seconds": 15}}}))
+            "ocr": {"engine": "tesseract", "language": "ita", "frame_interval_seconds": 15}}}))
         # Il vero trascrittore riceve un video: quello finto non deve leggerlo come testo.
         fake = self.bin / "whisper-python"
         fake.write_text(fake.read_text().replace("open(sys.argv[2]).read()", "'voce'"))

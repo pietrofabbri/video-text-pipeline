@@ -3,20 +3,17 @@ Pipeline "testo a schermo -> testo". Usa ffmpeg (estrazione fotogrammi) e un
 lettore: tesseract, oppure Apple Vision (gia' dentro macOS, tramite ocrmac).
 Pensata per contenuti con slide, non per video di solo movimento.
 
-Dedup: slide identiche restano a schermo per minuti, quindi confrontiamo ogni
-fotogramma col testo OCR del precedente e teniamo solo i cambi, con il loro
-timestamp di comparsa. La stessa slide viene letta ogni volta con qualche
-lettera diversa: vedi same_slide().
+Una slide resta a schermo per minuti e viene letta tante volte: a tenerne una sola
+pensa slides.py.
 """
-import difflib
 import importlib.util
-import re
 import subprocess
 import sys
 import tempfile
 from pathlib import Path
 
 from .base import Pipeline, PipelineResult
+from .slides import find_slides
 
 
 def _format_timestamp(seconds: float) -> str:
@@ -26,32 +23,6 @@ def _format_timestamp(seconds: float) -> str:
 
 
 AUDIO_ONLY = "does not contain any stream"  # cosi' ffmpeg dice "non ci sono immagini"
-
-
-def _words(text: str) -> list:
-    """Parole di almeno 4 lettere e numeri: il resto e' spesso rumore dell'OCR."""
-    return [w for w in re.findall(r"\w+", text.lower())
-            if len(w) >= 4 or any(c.isdigit() for c in w)]
-
-
-def same_slide(text: str, last_text: str) -> bool:
-    """La stessa slide riletta con piccoli errori, senza niente di nuovo.
-
-    Nel dubbio risponde no: meglio un doppione che una slide persa. Basta una
-    parola nuova (un punto elenco appena comparso) o un numero diverso.
-    """
-    if text == last_text:
-        return True
-    new, old = _words(text), _words(last_text)
-    if not new or len(new) < len(old) / 2:
-        return False
-    known = set(old)
-    for word in set(new) - known:
-        if any(c.isdigit() for c in word):
-            return False
-        if not difflib.get_close_matches(word, known, n=1, cutoff=0.75):
-            return False
-    return True
 
 
 # Le lingue si scrivono come le vuole tesseract; qui i nomi che usa Apple.
@@ -110,20 +81,18 @@ class OCRPipeline(Pipeline):
                                        error=f"ffmpeg fallito: {extract.stderr[-1500:]}")
 
             frames = sorted(tmp.glob("frame_*.png"))
-            entries = []
-            last_text = ""
+            reads = []
             failures = []
             for i, frame in enumerate(frames):
                 try:
                     text = READERS[engine](frame, lang)
                 except Exception as e:
                     failures.append((_format_timestamp(i * interval), str(e) or type(e).__name__))
-                    if len(failures) == 3 and not entries:
+                    if len(failures) == 3 and not reads:
                         break  # non e' un fotogramma rovinato: il lettore non funziona
                     continue
-                if text and not same_slide(text, last_text):
-                    entries.append((i * interval, text))
-                    last_text = text
+                reads.append((i * interval, text))
+        entries = find_slides(reads)
 
         if not entries:
             markdown = "*(nessun testo a schermo rilevato)*"

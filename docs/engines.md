@@ -40,3 +40,31 @@ microphone close to who speaks.
 Apple Vision is used on a Mac when installed: best on filmed slides, and there
 are no language files to install. RapidOCR would do the same on Linux, if ever
 needed.
+
+## Four public domain videos (26 December 2026)
+
+Read sentences hide what goes wrong in a real lecture. Two hours of video, on an
+M1 Pro with mlx-whisper and Apple Vision, before and after the changes below:
+[webinar with slides](https://archive.org/details/lecture-by-dr.-william-rees-12-01-2021)
+(first 57 minutes, English),
+[classroom lecture](https://archive.org/details/LinuxOpenSource-Lezione1-22Nov2008) (Italian),
+[animated slides](https://commons.wikimedia.org/wiki/File:Biologia_generativa_lezione.webm)
+(Italian, AI-generated),
+[Tai Chi class](https://archive.org/details/snafuinfinityBSC-tai-chi_063020-session-4) (English).
+
+| | Before | After |
+|---|---|---|
+| Webinar: screens written (about 50 real) | 109 | 60 |
+| Webinar: slide changes found, of 10 checked by eye | not checked | 10 |
+| Animated slides: screens written | 60 | 52, mostly the new part alone |
+| Classroom: punctuation marks in 4,300 words | 10 | 561 |
+| Classroom: lines | 1,955 | 552 |
+
+- An example sentence gives Whisper its punctuation. Alone it made things worse
+  (lines of two words, invented text), so Whisper no longer rereads its own text.
+- The price: now and then a sentence is skipped with no warning. One of about
+  seven seconds was found in the classroom lecture.
+- For the Tai Chi class both changes lost whole counts: `style: plain` keeps
+  Whisper as it comes.
+- The time of a sentence split from a long line is estimated: about a second off
+  in three checks.
