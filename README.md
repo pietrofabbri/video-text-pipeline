@@ -154,6 +154,9 @@ what was said while it was up. Add `timeline: true` to the category:
   pipelines: ["whisperx", "ocr"]
 ```
 
+A slide that grows one row at a time is written once, complete, at the time it
+first appeared. Small reading differences do not repeat it.
+
 A new screen is noticed within `frame_interval_seconds`: lower it for a tighter
 match.
 

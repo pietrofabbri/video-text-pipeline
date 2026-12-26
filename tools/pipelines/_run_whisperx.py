@@ -21,9 +21,15 @@ import platform
 import sys
 
 RATE = 16000
-PAD = 0.4   # secondi tenuti prima e dopo ogni pezzo di voce
+LONG_PAUSE = 5   # secondi
+PAD = 0.4  # secondi tenuti prima e dopo ogni pezzo di voce
 MLX_MODELS = {"large-v3-turbo": "mlx-community/whisper-large-v3-turbo",
               "turbo": "mlx-community/whisper-large-v3-turbo"}
+
+# Whisper imita lo stile di cio' che ha appena scritto: se comincia senza punteggiatura puo'
+# andare avanti cosi' per tutta la lezione. Una frase d'esempio lo mette sulla strada giusta.
+EXAMPLES = {"it": "Buongiorno a tutti. Oggi vediamo tre punti: il primo, il secondo e il terzo. Cominciamo?",
+            "en": "Good morning, everyone. Today we will see three points: the first, the second and the third. Shall we?"}
 
 
 def choose_engine(wanted):
@@ -35,13 +41,14 @@ def choose_engine(wanted):
 
 def with_faster_whisper(speech, model, language):
     from faster_whisper import WhisperModel
-    found, _ = WhisperModel(model, device="cpu", compute_type="int8").transcribe(speech, language=language)
+    found, _ = WhisperModel(model, device="cpu", compute_type="int8").transcribe(
+        speech, language=language, initial_prompt=EXAMPLES.get(language))
     return [(s.start, s.end, s.text) for s in found]
 
 
 def with_mlx(speech, model, language):
     import mlx_whisper
-    found = mlx_whisper.transcribe(speech, language=language,
+    found = mlx_whisper.transcribe(speech, language=language, initial_prompt=EXAMPLES.get(language),
                                    path_or_hf_repo=MLX_MODELS.get(model, f"mlx-community/whisper-{model}-mlx"))
     return [(s["start"], s["end"], s["text"]) for s in found["segments"]]
 
@@ -54,7 +61,15 @@ def original_times(start, end, chunks):
 
     Un pezzo di voce comincia PAD secondi prima della voce, e i tempi del modello ballano un
     poco: vicino a una pausa si sceglie il lato dove c'e' davvero la frase. Senza, una frase
-    detta dopo una pausa lunga finirebbe sotto la schermata di prima."""
+    detta dopo una pausa lunga finirebbe sotto la schermata di prima. Se una frase sta a
+    cavallo della pausa, conta il pezzo di voce che ne contiene di piu'."""
+    offsets = [0.0]
+    for a, b in chunks:
+        offsets.append(offsets[-1] + b - a)
+    inside = [min(end, offsets[i + 1]) - max(start, offsets[i]) for i in range(len(chunks))]
+    most = inside.index(max(inside))
+    if most > 0 and inside[most] > 0 and chunks[most][0] - chunks[most - 1][1] > LONG_PAUSE:
+        start = max(start, offsets[most])
     first = last = None
     done = 0.0
     for i, (a, b) in enumerate(chunks):

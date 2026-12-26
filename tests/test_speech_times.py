@@ -31,8 +31,9 @@ class SpeechTimesTest(unittest.TestCase):
     def test_a_short_last_word_stays_where_it_is(self):
         self.check(5.5, 5.7, (15.1, 15.3))
 
-    def test_a_sentence_across_the_pause(self):
-        self.check(4, 8, (13.6, 76.8))
+    def test_a_sentence_across_the_pause_is_where_most_of_it_is(self):
+        self.check(5, 9, (75, 77.8))
+        self.check(2, 7, (11.6, 75.8))
 
     def test_past_the_end(self):
         self.check(11, 99, (79.8, 80.4))
