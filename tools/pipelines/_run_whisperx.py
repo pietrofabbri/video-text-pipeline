@@ -26,6 +26,7 @@ import sys
 
 RATE = 16000
 LONG_PAUSE = 5   # secondi
+NEAR_PAUSE = 3   # secondi: errore possibile dell'orario stimato di una frase
 LONG_LINE = 10   # secondi: oltre, una riga si divide a fine frase
 PAD = 0.4  # secondi tenuti prima e dopo ogni pezzo di voce
 MLX_MODELS = {"large-v3-turbo": "mlx-community/whisper-large-v3-turbo",
@@ -69,19 +70,35 @@ def with_mlx(speech, model, language, options):
 ENGINES = {"faster-whisper": with_faster_whisper, "mlx-whisper": with_mlx}
 
 
-def split_long(start, end, text):
-    """Una riga lunga diventa una riga per frase; l'orario di ognuna e' stimato dalla lunghezza
-    del testo, con uno o due secondi di errore. Serve a tenere la voce vicina alla sua slide."""
+def long_pauses(chunks):
+    """Gli istanti dell'audio senza silenzi in cui nel video c'e' una pausa lunga."""
+    pauses, done = [], 0.0
+    for (a, b), (following, _) in zip(chunks, chunks[1:]):
+        done += b - a
+        if following - b > LONG_PAUSE:
+            pauses.append(done)
+    return pauses
+
+
+def split_long(start, end, text, pauses=()):
+    """Una riga lunga, o che scavalca una pausa lunga, diventa una riga per frase: cosi' la voce
+    resta vicina alla sua slide. L'orario di ogni frase e' stimato dalla lunghezza del testo,
+    con uno o due secondi di errore; una frase che finisce vicino a una pausa finisce li'."""
     text = text.strip()
     sentences = re.split(r"(?<=[.!?])\s+", text)
-    if end - start <= LONG_LINE or len(sentences) == 1:
+    pauses = [p for p in pauses if start + PAD < p < end - PAD]
+    if len(sentences) == 1 or (end - start <= LONG_LINE and not pauses):
         return [(start, end, text)]
-    lines, letters = [], sum(map(len, sentences))
+    letters, done, stops = sum(map(len, sentences)), 0, []
     for sentence in sentences:
-        stop = start + (end - start) * len(sentence) / letters
-        lines.append((start, stop, sentence))
-        letters, start = letters - len(sentence), stop
-    return lines
+        done += len(sentence)
+        stops.append(start + (end - start) * done / letters)
+    for pause in pauses:
+        near = min(range(len(stops) - 1), key=lambda i: abs(stops[i] - pause))
+        if abs(stops[near] - pause) <= NEAR_PAUSE:
+            stops = [min(t, pause) if i < near else pause if i == near else max(t, pause)
+                     for i, t in enumerate(stops)]
+    return list(zip([start, *stops], stops, sentences))
 
 
 def original_times(start, end, chunks):
@@ -124,7 +141,7 @@ def transcribe(engine, path, model, language, style="lecture"):
     speech = np.concatenate([audio[c["start"]:c["end"]] for c in chunks])
     seconds = [(c["start"] / RATE, c["end"] / RATE) for c in chunks]
     lines = [line for segment in ENGINES[engine](speech, model, language, style_options(style, language))
-             for line in split_long(*segment)]
+             for line in split_long(*segment, long_pauses(seconds))]
     found = [(*original_times(a, b, seconds), text) for a, b, text in lines]
     return found, len(audio) / RATE, len(speech) / RATE
 
