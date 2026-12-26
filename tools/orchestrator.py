@@ -113,7 +113,17 @@ def find_source_files(local_cfg: dict):
                           and not p.name.startswith("._"))  # file di servizio di macOS
 
 
-def build_markdown(source_file: Path, category: str, results: list, extra_meta: dict) -> str:
+def build_timeline(results: list) -> str:
+    """Le pipeline intrecciate nel tempo: ogni schermata, poi cio' che si e' detto mentre c'era.
+
+    A parita' di istante vengono prima i pezzi con un titolo, cioe' le schermate."""
+    pieces = [piece for r in results for piece in r.entries]
+    return "\n\n".join(text for _, text in
+                       sorted(pieces, key=lambda piece: (piece[0], not piece[1].startswith("#"))))
+
+
+def build_markdown(source_file: Path, category: str, results: list, extra_meta: dict,
+                   timeline: bool = False) -> str:
     fm = {
         "source_path": str(source_file),
         "category": category,
@@ -129,6 +139,9 @@ def build_markdown(source_file: Path, category: str, results: list, extra_meta: 
         lines.append(f"{k}: {json.dumps(v, ensure_ascii=False)}")  # JSON e' YAML valido
     lines.append("---")
     lines.append(f"\n# {source_file.stem}\n")
+    if timeline and len(results) > 1 and all(r.success and r.entries for r in results):
+        lines += ["## " + " + ".join(r.section_title for r in results) + "\n", build_timeline(results), ""]
+        return "\n".join(lines)
     for r in results:
         lines.append(f"## {r.section_title}\n")
         if not r.success:
@@ -197,7 +210,8 @@ def main():
         failed += not ok
 
         out_path = output_path_for(source_file, category, h, transcripts_dir, manifest)
-        markdown = build_markdown(source_file, category, results, {"source_hash": h})
+        markdown = build_markdown(source_file, category, results, {"source_hash": h},
+                                  timeline=bool(cat_cfg.get("timeline")))
         if args.only:
             write_atomic(out_path.with_name(f"{out_path.stem}.only-{args.only}.md"), markdown)
             continue

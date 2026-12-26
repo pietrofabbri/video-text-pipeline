@@ -90,4 +90,5 @@ class WhisperXPipeline(Pipeline):
                 markdown = (f"*(attenzione: voce riconosciuta in {round(speech)} secondi su "
                             f"{round(seconds)}. Se nel video si parla di piu', prova `audio_filter`: "
                             f"vedi README)*\n\n{markdown}")
-        return PipelineResult(True, "Trascrizione (voce)", markdown, extra_metadata=metadata)
+        return PipelineResult(True, "Trascrizione (voce)", markdown, extra_metadata=metadata,
+                               entries=[[seg["start"], line] for seg, line in zip(data["segments"], lines)])
