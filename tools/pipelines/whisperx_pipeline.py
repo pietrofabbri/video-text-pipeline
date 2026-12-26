@@ -18,6 +18,9 @@ def _format_timestamp(seconds: float) -> str:
     return f"{h:02d}:{m:02d}:{s:02d}"
 
 
+# Impostazioni passate cosi' come sono a _run_whisperx.py, che le spiega.
+ENGINE_OPTIONS = ("engine", "vocabulary", "vad_audio_filter")
+
 # Sotto questa quota di parlato la trascrizione lo dice: o il video e' quasi muto,
 # o la voce e' coperta dal rumore e il filtro voce l'ha scartata.
 LOW_SPEECH = 0.25
@@ -53,11 +56,12 @@ class WhisperXPipeline(Pipeline):
         # Su CPU una lezione lunga supera facilmente l'ora: il limite serve solo
         # a non restare bloccati per sempre su un file.
         timeout_minutes = self.settings.get("timeout_minutes", 360)
+        options = {k: self.settings[k] for k in ENGINE_OPTIONS if self.settings.get(k)}
         script = str(Path(__file__).parent / "_run_whisperx.py")
 
         try:
             proc = subprocess.run(
-                [python_bin, script, str(source_file), model_size, language],
+                [python_bin, script, str(source_file), model_size, language, json.dumps(options)],
                 capture_output=True, text=True, encoding="utf-8",
                 timeout=timeout_minutes * 60,
                 env={**os.environ, "PYTHONIOENCODING": "utf-8"},
@@ -82,7 +86,7 @@ class WhisperXPipeline(Pipeline):
             lines.append(f"**[{ts}]** {seg['text']}")
 
         markdown = "\n\n".join(lines) if lines else "*(nessun parlato rilevato)*"
-        metadata = {"whisperx_model": model_size, "whisperx_language": data.get("language")}
+        metadata = {"whisperx_engine": data.get("engine"), "whisperx_model": model_size, "whisperx_language": data.get("language")}
         seconds, speech = data.get("seconds"), data.get("speech_seconds")
         if seconds and speech is not None:
             metadata["speech_seconds"], metadata["audio_seconds"] = round(speech), round(seconds)

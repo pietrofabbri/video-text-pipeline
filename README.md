@@ -144,6 +144,19 @@ whisperx:
   audio_filter: "highpass=f=120,dynaudnorm=f=250:g=15:m=30"
 ```
 
+With slides, the transcript is easier to study when each screen is followed by
+what was said while it was up. Add `timeline: true` to the category:
+
+```yaml
+"lectures":
+  match: "lectures"
+  timeline: true
+  pipelines: ["whisperx", "ocr"]
+```
+
+A new screen is noticed within `frame_interval_seconds`: lower it for a tighter
+match.
+
 See `CONVENTIONS.md` for the full spec of categories, output paths and
 frontmatter fields, and for how to add a new pipeline.
 
