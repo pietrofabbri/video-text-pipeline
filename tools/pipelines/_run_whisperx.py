@@ -27,7 +27,9 @@ MLX_MODELS = {"large-v3-turbo": "mlx-community/whisper-large-v3-turbo",
               "turbo": "mlx-community/whisper-large-v3-turbo"}
 
 # Whisper imita lo stile di cio' che ha appena scritto: se comincia senza punteggiatura puo'
-# andare avanti cosi' per tutta la lezione. Una frase d'esempio lo mette sulla strada giusta.
+# andare avanti cosi' per tutta la lezione. Una frase d'esempio lo mette sulla strada giusta. Per
+# lo stesso motivo non gli si fa rileggere il testo di prima (condition_on_previous_text): su due
+# lezioni vere, un difetto nato a meta' (righe di due parole, frasi inventate) durava fino in fondo.
 EXAMPLES = {"it": "Buongiorno a tutti. Oggi vediamo tre punti: il primo, il secondo e il terzo. Cominciamo?",
             "en": "Good morning, everyone. Today we will see three points: the first, the second and the third. Shall we?"}
 
@@ -42,14 +44,15 @@ def choose_engine(wanted):
 def with_faster_whisper(speech, model, language):
     from faster_whisper import WhisperModel
     found, _ = WhisperModel(model, device="cpu", compute_type="int8").transcribe(
-        speech, language=language, initial_prompt=EXAMPLES.get(language))
+        speech, language=language, initial_prompt=EXAMPLES.get(language),
+        condition_on_previous_text=False)
     return [(s.start, s.end, s.text) for s in found]
 
 
 def with_mlx(speech, model, language):
     import mlx_whisper
     found = mlx_whisper.transcribe(speech, language=language, initial_prompt=EXAMPLES.get(language),
-                                   path_or_hf_repo=MLX_MODELS.get(model, f"mlx-community/whisper-{model}-mlx"))
+                                   condition_on_previous_text=False, path_or_hf_repo=MLX_MODELS.get(model, f"mlx-community/whisper-{model}-mlx"))
     return [(s["start"], s["end"], s["text"]) for s in found["segments"]]
 
 

@@ -45,7 +45,24 @@ class SlidesTest(unittest.TestCase):
     def test_same_header_different_content(self):
         head = "Corso introduttivo di geografia generale, professor Rossi, dipartimento\n"
         found = slides(*[head + "Fiumi laghi mari"] * 2, *[head + "Montagne colline pianure"] * 2)
-        self.assertEqual([t for t, _ in found], [0, 10])
+        self.assertEqual(found, [(0, head + "Fiumi laghi mari"), (10, "Montagne colline pianure")])
+
+    def test_captions_that_change_on_the_same_slide(self):
+        body = "Dalla cellula al tessuto\nMembrana nucleo citoplasma mitocondri ribosomi vacuolo\n"
+        captions = ["Ogni parte svolge un compito preciso.", "Insieme formano strutture complesse.",
+                    "Servono energia, acqua, nutrimento."]
+        self.assertEqual(slides(*[body + c for c in captions]),
+                         [(0, body + captions[0]), (5, captions[1]), (10, captions[2])])
+
+    def test_a_caption_added_and_seen_only_once(self):
+        (_, text), = slides(SLIDE, SLIDE + "\nOgni goccia compie sempre questo viaggio.", SLIDE)
+        self.assertIn("goccia compie", text)
+
+    def test_a_changed_part_that_grows_does_not_bring_back_the_rest(self):
+        head = "Corso introduttivo di geografia generale, professor Rossi, dipartimento\n"
+        found = slides(*[head + "Fiumi laghi mari"] * 2, head + "Montagne colline pianure",
+                       *[head + "Montagne colline pianure\nAltipiani e vulcani"] * 2)
+        self.assertEqual(found[1:], [(10, "Montagne colline pianure\nAltipiani e vulcani")])
 
     def test_a_much_shorter_slide_is_a_new_slide(self):
         self.assertEqual(len(slides(SLIDE, "Condensazione", "Condensazione")), 2)

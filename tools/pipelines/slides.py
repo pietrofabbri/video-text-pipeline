@@ -28,18 +28,35 @@ def share(wanted: set, known: set) -> float:
     return 1 - len(missing(wanted, known)) / len(wanted) if wanted else 0.0
 
 
+def rows_not_in(text: str, known: set) -> list:
+    return [row for row in text.splitlines() if missing(words(row), known)]
+
+
 def merge(old: str, new: str) -> str:
     """La lettura nuova, piu' le righe della vecchia che nella nuova non ci sono."""
-    seen = words(new)
-    lost = [row for row in old.splitlines() if missing(words(row), seen)]
-    return "\n".join([new, *lost])
+    return "\n".join([new, *rows_not_in(old, words(new))])
+
+
+def real_news(text: str, new: set, after: set) -> set:
+    """Le parole nuove che non sono errori: restano alla lettura dopo, o stanno in una riga
+    con almeno tre parole nuove (un errore di lettura non inventa una frase)."""
+    fresh = new - missing(new, after)
+    for row in text.splitlines():
+        found = {w for w in words(row) & new if not has_digit(w)}
+        if len(found) >= 3:
+            fresh |= words(row) & new
+    return fresh
 
 
 def find_slides(reads: list) -> list:
-    """reads e slide restituite: [(secondi, testo)]. Il tempo e' quello della prima comparsa."""
+    """reads e slide restituite: [(secondi, testo)]. Il tempo e' quello della prima comparsa.
+
+    Se di una schermata cambia solo una parte (una didascalia, il contenuto sotto la stessa
+    intestazione) si scrive solo la parte nuova, con il suo orario."""
     reads = [(t, text) for t, text in reads if text]
     slides = []
     known = set()   # tutto cio' che si e' letto finora sulla slide di adesso
+    base = set()    # cio' che c'era gia' sulla schermata prima, e non va riscritto
     last = ""       # la lettura buona piu' recente
     for i, (time, text) in enumerate(reads):
         if text == last:
@@ -49,22 +66,25 @@ def find_slides(reads: list) -> list:
         after = words(after_text) if after_text else set()
         still_there = share(now, after) >= 0.5 or text == after_text
 
-        same = bool(before) and (share(before, now) >= 0.7 or
+        same = bool(before) and (share(before, now) >= 0.5 or
                                  (share(now, known) >= 0.7 and len(now) >= len(before) / 2))
         if same:
             new = missing(now, known)
-            # Se la slide resta anche alla lettura dopo, cio' che e' sparito subito era un errore.
-            fresh = new - missing(new, after) if still_there else new
+            # Se la slide non c'e' piu' alla lettura dopo, non si puo' controllare: si tiene.
+            fresh = real_news(text, new, after) if still_there else new
             gone = {w for w in missing(before, now) if not has_digit(w)}
-            replaced = len(gone) >= 2 and len({w for w in fresh if not has_digit(w)}) >= 2
-            if not replaced:
-                known |= new
-                if fresh:
-                    slides[-1] = (slides[-1][0], merge(slides[-1][1], text))
-                    last = text
+            if len(gone) >= 2 and len({w for w in fresh if not has_digit(w)}) >= 2:
+                slides.append((time, "\n".join(rows_not_in(text, before))))
+                known, base, last = set(now), before & now, text
                 continue
-        elif len(now) < 3 and after_text is not None and not still_there:
+            known |= new
+            if fresh:
+                full = merge(slides[-1][1], text)
+                slides[-1] = (slides[-1][0], "\n".join(rows_not_in(full, base)) if base else full)
+                last = text
+            continue
+        if len(now) < 3 and after_text is not None and not still_there:
             continue   # due parole apparse una volta sola: non e' una slide
         slides.append((time, text))
-        known, last = set(now), text
+        known, base, last = set(now), set(), text
     return slides
