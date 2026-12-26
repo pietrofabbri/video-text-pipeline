@@ -74,8 +74,8 @@ def apple(path):
 
 def rapid(path, _engine=[]):
     if not _engine:
-        from rapidocr import LangRec, RapidOCR
-        _engine.append(RapidOCR(params={"Rec.lang_type": LangRec.LATIN}))
+        from rapidocr import RapidOCR
+        _engine.append(RapidOCR())
     return "\n".join(_engine[0](path).txts or [])
 
 
@@ -93,7 +93,7 @@ def main():
                 took = 0.0
                 try:
                     for i in range(n):
-                        rows = texts[i * 3: i * 3 + 3]
+                        rows = texts[i * 3: i * 3 + (3 if style == "small" else 2)]  # more would not fit
                         f = f"{tmp}/{style}{i}.png"
                         if not Path(f).exists():
                             slide(rows, i, style).save(f)
