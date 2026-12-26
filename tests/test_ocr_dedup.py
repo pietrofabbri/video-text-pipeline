@@ -64,6 +64,10 @@ class SlidesTest(unittest.TestCase):
                        *[head + "Montagne colline pianure\nAltipiani e vulcani"] * 2)
         self.assertEqual(found[1:], [(10, "Montagne colline pianure\nAltipiani e vulcani")])
 
+    def test_short_slides_with_some_words_in_common(self):
+        one, two = "Ponte crollato\n(uno dei tanti ponti)", "Strada 99 nord, ponte crollato\ne alcune case spostate\ncomune montano"
+        self.assertEqual(slides(one, one, two, two), [(0, one), (10, two)])
+
     def test_a_much_shorter_slide_is_a_new_slide(self):
         self.assertEqual(len(slides(SLIDE, "Condensazione", "Condensazione")), 2)
 

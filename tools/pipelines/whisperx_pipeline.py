@@ -58,7 +58,7 @@ class WhisperXPipeline(Pipeline):
         try:
             proc = subprocess.run(
                 [python_bin, script, str(source_file), model_size, language,
-                 self.settings.get("engine", "auto")],
+                 self.settings.get("engine", "auto"), self.settings.get("style", "lecture")],
                 capture_output=True, text=True, encoding="utf-8",
                 timeout=timeout_minutes * 60,
                 env={**os.environ, "PYTHONIOENCODING": "utf-8"},

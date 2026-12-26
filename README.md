@@ -170,6 +170,9 @@ when installed. `engine:` under `whisperx` or `ocr` forces one.
 
 What was tried and left out, with the numbers: `docs/engines.md`.
 
+Speech is transcribed for people who talk in sentences. For short instructions
+and repeated counts, as in a movement class, add `style: plain` under `whisperx`.
+
 See `CONVENTIONS.md` for the full spec of categories, output paths and
 frontmatter fields, and for how to add a new pipeline.
 

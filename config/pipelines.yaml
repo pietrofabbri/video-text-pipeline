@@ -22,6 +22,7 @@ categories:
     match: "workout"
     pipelines: ["whisperx"]      # movement videos: little on-screen text, skip OCR
     whisperx:
+      style: "plain"             # short instructions and counts, not sentences
       model: "small"
       language: "en"
 

@@ -66,13 +66,17 @@ def find_slides(reads: list) -> list:
         after = words(after_text) if after_text else set()
         still_there = share(now, after) >= 0.5 or text == after_text
 
-        same = bool(before) and (share(before, now) >= 0.5 or
-                                 (share(now, known) >= 0.7 and len(now) >= len(before) / 2))
+        kept, old = share(before, now), share(now, known)
+        gone = {w for w in missing(before, now) if not has_digit(w)}
+        # Con poche parole due slide diverse possono averne la meta' in comune: si guarda
+        # anche quanto della schermata nuova si era gia' visto, o se della vecchia c'e' tutto.
+        same = bool(before) and ((kept >= 0.7 and (not gone or len(before) >= 8)) or
+                                 (kept >= 0.5 and old >= 0.5) or
+                                 (old >= 0.7 and len(now) >= len(before) / 2))
         if same:
             new = missing(now, known)
             # Se la slide non c'e' piu' alla lettura dopo, non si puo' controllare: si tiene.
             fresh = real_news(text, new, after) if still_there else new
-            gone = {w for w in missing(before, now) if not has_digit(w)}
             if len(gone) >= 2 and len({w for w in fresh if not has_digit(w)}) >= 2:
                 slides.append((time, "\n".join(rows_not_in(text, before))))
                 known, base, last = set(now), before & now, text
